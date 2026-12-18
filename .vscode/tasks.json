@@ -1,0 +1,233 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Profile drive requests before fix",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-r",
+				"$start=hrtime(true); require 'vendor/autoload.php'; $app=require 'bootstrap/app.php'; $kernel=$app->make(\\Illuminate\\Contracts\\Http\\Kernel::class); $kernel->bootstrap(); $bootstrapMs=(hrtime(true)-$start)/1e6; $user=\\App\\Models\\User::query()->first(); if (!$user) { echo 'NO_AUTH_USER'.PHP_EOL; exit; } $queryCount=0; $dbMs=0.0; \\Illuminate\\Support\\Facades\\DB::listen(function (\\Illuminate\\Database\\Events\\QueryExecuted $query) use (&$queryCount,&$dbMs): void { $queryCount++; $dbMs += $query->time; }); foreach (['/','/drive','/drive','/drive','/drive','/drive'] as $index=>$path) { $queryCount=0; $dbMs=0.0; $app->make('auth')->guard('web')->setUser($user); $request=\\Illuminate\\Http\\Request::create($path,'GET'); $started=hrtime(true); $response=$kernel->handle($request); $requestMs=(hrtime(true)-$started)/1e6; $kernel->terminate($request,$response); echo $path.'#'.$index.' status='.$response->getStatusCode().' request_ms='.number_format($requestMs,2,'.','').' sql='.$queryCount.' sql_ms='.number_format($dbMs,2,'.','').' bytes='.strlen($response->getContent() ?: '').' bootstrap_ms='.number_format($bootstrapMs,2,'.','').PHP_EOL; }"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Profile authenticated requests",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-r",
+				"$start=hrtime(true); require 'vendor/autoload.php'; $app=require 'bootstrap/app.php'; $kernel=$app->make(\\Illuminate\\Contracts\\Http\\Kernel::class); $kernel->bootstrap(); $bootstrapMs=(hrtime(true)-$start)/1e6; echo 'CONFIG debug='.(config('app.debug')?'true':'false').' session='.config('session.driver').' lifetime='.(int)config('session.lifetime').' cache='.config('cache.default').' db='.config('database.default').' host='.config('database.connections.mysql.host').' queue='.var_export(config('queue.default'),true).PHP_EOL; $user=\\App\\Models\\User::query()->first(); if (!$user) { echo 'NO_AUTH_USER'.PHP_EOL; exit; } $queryCount=0; $dbMs=0.0; \\Illuminate\\Support\\Facades\\DB::listen(function (\\Illuminate\\Database\\Events\\QueryExecuted $query) use (&$queryCount,&$dbMs): void { $queryCount++; $dbMs += $query->time; }); foreach (['/','/drive','/drive','/drive','/drive','/drive'] as $index=>$path) { $request=\\Illuminate\\Http\\Request::create($path,'GET'); $app->instance('request',$request); $auth=$app->make('auth'); $auth->forgetGuards(); $auth->guard('web')->setUser($user); $queryCount=0; $dbMs=0.0; $started=hrtime(true); $response=$kernel->handle($request); $requestMs=(hrtime(true)-$started)/1e6; $kernel->terminate($request,$response); echo $path.'#'.$index.' status='.$response->getStatusCode().' request_ms='.number_format($requestMs,2,'.','').' sql='.$queryCount.' sql_ms='.number_format($dbMs,2,'.','').' bytes='.strlen($response->getContent() ?: '').' bootstrap_ms='.number_format($bootstrapMs,2,'.','').PHP_EOL; }"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Break down PHP Laravel bootstrap",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-r",
+				"$t=hrtime(true); require 'vendor/autoload.php'; $autoload=(hrtime(true)-$t)/1e6; $t=hrtime(true); $app=require 'bootstrap/app.php'; $create=(hrtime(true)-$t)/1e6; $t=hrtime(true); $kernel=$app->make(\\Illuminate\\Contracts\\Http\\Kernel::class); $make=(hrtime(true)-$t)/1e6; $t=hrtime(true); $kernel->bootstrap(); $bootstrap=(hrtime(true)-$t)/1e6; echo 'autoload_ms='.number_format($autoload,2,'.','').' app_ms='.number_format($create,2,'.','').' kernel_resolve_ms='.number_format($make,2,'.','').' kernel_bootstrap_ms='.number_format($bootstrap,2,'.','').' total_ms='.number_format($autoload+$create+$make+$bootstrap,2,'.','').PHP_EOL; echo 'opcache_loaded='.(extension_loaded('Zend OPcache')?'yes':'no').' opcache_enabled='.ini_get('opcache.enable').' opcache_cli='.ini_get('opcache.enable_cli').' xdebug_loaded='.(extension_loaded('xdebug')?'yes':'no').' xdebug_mode='.ini_get('xdebug.mode').PHP_EOL; echo 'config_cache='.(is_file('bootstrap/cache/config.php')?'yes':'no').' route_cache='.(glob('bootstrap/cache/routes-*.php')?'yes':'no').PHP_EOL;"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Profile Laravel bootstrappers",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-r",
+				"require 'vendor/autoload.php'; $app=require 'bootstrap/app.php'; $kernel=$app->make(\\Illuminate\\Contracts\\Http\\Kernel::class); $property=(new \\ReflectionClass($kernel))->getProperty('bootstrappers'); $property->setAccessible(true); $total=0.0; foreach ($property->getValue($kernel) as $class) { $start=hrtime(true); (new $class)->bootstrap($app); $elapsed=(hrtime(true)-$start)/1e6; $total+=$elapsed; echo basename(str_replace('\\\\','/',$class)).'_ms='.number_format($elapsed,2,'.','').PHP_EOL; } echo 'BOOTSTRAPPERS_TOTAL_MS='.number_format($total,2,'.','').PHP_EOL;"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Optimize Laravel bootstrap caches",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"artisan",
+				"optimize",
+				"--no-ansi"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Measure optimized drive request",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-r",
+				"$t=hrtime(true); require 'vendor/autoload.php'; $autoload=(hrtime(true)-$t)/1e6; $t=hrtime(true); $app=require 'bootstrap/app.php'; $create=(hrtime(true)-$t)/1e6; $t=hrtime(true); $kernel=$app->make(\\Illuminate\\Contracts\\Http\\Kernel::class); $resolve=(hrtime(true)-$t)/1e6; $t=hrtime(true); $kernel->bootstrap(); $bootstrap=(hrtime(true)-$t)/1e6; $user=\\App\\Models\\User::query()->first(); $request=\\Illuminate\\Http\\Request::create('/drive','GET'); $app->instance('request',$request); $app->make('auth')->guard('web')->setUser($user); $queryCount=0; $dbMs=0.0; \\Illuminate\\Support\\Facades\\DB::listen(function (\\Illuminate\\Database\\Events\\QueryExecuted $query) use (&$queryCount,&$dbMs): void { $queryCount++; $dbMs += $query->time; }); $t=hrtime(true); $response=$kernel->handle($request); $render=(hrtime(true)-$t)/1e6; $kernel->terminate($request,$response); $total=$autoload+$create+$resolve+$bootstrap+$render; echo 'status='.$response->getStatusCode().' autoload_ms='.number_format($autoload,2,'.','').' app_ms='.number_format($create,2,'.','').' kernel_resolve_ms='.number_format($resolve,2,'.','').' bootstrap_ms='.number_format($bootstrap,2,'.','').' request_ms='.number_format($render,2,'.','').' sql='.$queryCount.' sql_ms='.number_format($dbMs,2,'.','').' total_ms='.number_format($total,2,'.','').' bytes='.strlen($response->getContent() ?: '').PHP_EOL;"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Repeat optimized drive timings",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-r",
+				"$start=hrtime(true); require 'vendor/autoload.php'; $app=require 'bootstrap/app.php'; $kernel=$app->make(\\Illuminate\\Contracts\\Http\\Kernel::class); $kernel->bootstrap(); $bootstrapMs=(hrtime(true)-$start)/1e6; $user=\\App\\Models\\User::query()->first(); $queryCount=0; $dbMs=0.0; \\Illuminate\\Support\\Facades\\DB::listen(function (\\Illuminate\\Database\\Events\\QueryExecuted $query) use (&$queryCount,&$dbMs): void { $queryCount++; $dbMs += $query->time; }); echo 'BOOT_MS='.number_format($bootstrapMs,2,'.','').PHP_EOL; for ($i=1; $i<=5; $i++) { $request=\\Illuminate\\Http\\Request::create('/drive','GET'); $app->instance('request',$request); $auth=$app->make('auth'); $auth->forgetGuards(); $auth->guard('web')->setUser($user); $queryCount=0; $dbMs=0.0; $t=hrtime(true); $response=$kernel->handle($request); $elapsed=(hrtime(true)-$t)/1e6; $kernel->terminate($request,$response); echo 'drive#'.$i.' status='.$response->getStatusCode().' ms='.number_format($elapsed,2,'.','').' sql='.$queryCount.' sql_ms='.number_format($dbMs,2,'.','').' bytes='.strlen($response->getContent() ?: '').PHP_EOL; }"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Profile optimized bootstrap stages",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-r",
+				"require 'vendor/autoload.php'; $app=require 'bootstrap/app.php'; $kernel=$app->make(\\Illuminate\\Contracts\\Http\\Kernel::class); $property=(new \\ReflectionClass($kernel))->getProperty('bootstrappers'); $property->setAccessible(true); $total=0.0; foreach ($property->getValue($kernel) as $class) { $start=hrtime(true); (new $class)->bootstrap($app); $elapsed=(hrtime(true)-$start)/1e6; $total+=$elapsed; echo basename(str_replace('\\\\','/',$class)).'_ms='.number_format($elapsed,2,'.','').PHP_EOL; } echo 'BOOTSTRAPPERS_TOTAL_MS='.number_format($total,2,'.','').PHP_EOL; $dir=ini_get('extension_dir'); echo 'PHP_INI='.var_export(php_ini_loaded_file(),true).' EXT_DIR='.$dir.' OPcache_DLL='.(is_file($dir.DIRECTORY_SEPARATOR.'php_opcache.dll')?'yes':'no').' OPcache_LOADED='.(extension_loaded('Zend OPcache')?'yes':'no').' PHP_SAPI='.PHP_SAPI.PHP_EOL;"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Rebuild Laravel optimized caches",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"artisan",
+				"optimize",
+				"--no-ansi"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Measure optimized local Drive",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-r",
+				"$t=hrtime(true); require 'vendor/autoload.php'; $autoload=(hrtime(true)-$t)/1e6; $t=hrtime(true); $app=require 'bootstrap/app.php'; $create=(hrtime(true)-$t)/1e6; $t=hrtime(true); $kernel=$app->make(\\Illuminate\\Contracts\\Http\\Kernel::class); $resolve=(hrtime(true)-$t)/1e6; $t=hrtime(true); $kernel->bootstrap(); $bootstrap=(hrtime(true)-$t)/1e6; $user=\\App\\Models\\User::query()->first(); $request=\\Illuminate\\Http\\Request::create('/drive','GET'); $app->instance('request',$request); $app->make('auth')->guard('web')->setUser($user); $queryCount=0; $dbMs=0.0; \\Illuminate\\Support\\Facades\\DB::listen(function (\\Illuminate\\Database\\Events\\QueryExecuted $query) use (&$queryCount,&$dbMs): void { $queryCount++; $dbMs += $query->time; }); $t=hrtime(true); $response=$kernel->handle($request); $requestMs=(hrtime(true)-$t)/1e6; $kernel->terminate($request,$response); $total=$autoload+$create+$resolve+$bootstrap+$requestMs; $status=function_exists('opcache_get_status')?opcache_get_status(false):false; echo 'status='.$response->getStatusCode().' autoload_ms='.number_format($autoload,2,'.','').' app_ms='.number_format($create,2,'.','').' kernel_resolve_ms='.number_format($resolve,2,'.','').' bootstrap_ms='.number_format($bootstrap,2,'.','').' request_ms='.number_format($requestMs,2,'.','').' sql='.$queryCount.' sql_ms='.number_format($dbMs,2,'.','').' total_ms='.number_format($total,2,'.','').' bytes='.strlen($response->getContent() ?: '').' opcache='.(extension_loaded('Zend OPcache')?'loaded':'missing').' opcache_enabled='.(is_array($status)&&$status['opcache_enabled']?'yes':'no').' opcache_cli='.ini_get('opcache.enable_cli').' session_minutes='.(int)config('session.lifetime').PHP_EOL;"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Measure session cache files",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-r",
+				"$start=hrtime(true); $paths=['sessions'=>'storage/framework/sessions','cache'=>'storage/framework/cache/data']; foreach ($paths as $label=>$path) { $count=0; $bytes=0; if (is_dir($path)) { foreach (new \\FilesystemIterator($path, \\FilesystemIterator::SKIP_DOTS) as $entry) { if ($entry->isFile()) { $count++; $bytes+=$entry->getSize(); } } } echo $label.'_files='.$count.'_'.$label.'_bytes='.$bytes.PHP_EOL; } echo 'scan_ms='.number_format((hrtime(true)-$start)/1e6,2,'.','').PHP_EOL;"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Find slow service provider boots",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-r",
+				"require 'vendor/autoload.php'; $app=require 'bootstrap/app.php'; foreach ([\\Illuminate\\Foundation\\Bootstrap\\LoadEnvironmentVariables::class,\\Illuminate\\Foundation\\Bootstrap\\LoadConfiguration::class,\\Illuminate\\Foundation\\Bootstrap\\HandleExceptions::class,\\Illuminate\\Foundation\\Bootstrap\\RegisterFacades::class,\\Illuminate\\Foundation\\Bootstrap\\RegisterProviders::class] as $class) { (new $class)->bootstrap($app); } $method=new \\ReflectionMethod(\\Illuminate\\Foundation\\Application::class,'bootProvider'); $method->setAccessible(true); $times=[]; foreach ($app->getProviders(\\Illuminate\\Support\\ServiceProvider::class) as $provider) { $start=hrtime(true); $method->invoke($app,$provider); $times[get_class($provider)]=(hrtime(true)-$start)/1e6; } arsort($times); foreach (array_slice($times,0,15,true) as $provider=>$ms) { echo $provider.'='.number_format($ms,2,'.','').'ms'.PHP_EOL; } echo 'providers='.count($times).' total_ms='.number_format(array_sum($times),2,'.','').PHP_EOL;"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Switch to shared icon component",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-r",
+				"$iterator=new \\RecursiveIteratorIterator(new \\RecursiveDirectoryIterator('resources/views', \\FilesystemIterator::SKIP_DOTS)); $changed=0; $replaced=0; foreach ($iterator as $file) { if (!$file->isFile() || $file->getExtension() !== 'php') { continue; } $path=$file->getPathname(); $contents=file_get_contents($path); $updated=preg_replace_callback('/<x-heroicon-([a-z0-9-]+)(?=[\\s\\/>])/', function (array $match): string { return '<x-icon name=\"heroicon-'.$match[1].'\"'; }, $contents, -1, $count); if ($count > 0) { if (file_put_contents($path, $updated) === false) { throw new \\RuntimeException('Failed to write '.$path); } $changed++; $replaced+=$count; echo $path.' icons='.$count.PHP_EOL; } } echo 'FILES='.$changed.' ICONS='.$replaced.PHP_EOL;"
+			]
+		},
+		{
+			"label": "Measure disk capacity cache",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-r",
+				"require 'vendor/autoload.php'; $app=require 'bootstrap/app.php'; $app->make(\\Illuminate\\Contracts\\Http\\Kernel::class)->bootstrap(); $path=\\Illuminate\\Support\\Facades\\Storage::disk('private')->path(''); $key='drive.disk-capacity.'.sha1($path); \\Illuminate\\Support\\Facades\\Cache::forget($key); $service=app(\\App\\Services\\FileStorageService::class); for ($i=1; $i<=3; $i++) { $start=hrtime(true); $capacity=$service->diskCapacity(); echo 'call#'.$i.'_ms='.number_format((hrtime(true)-$start)/1e6,2,'.','').' total='.$capacity['total'].PHP_EOL; } echo 'path='.$path.PHP_EOL;"
+			]
+		},
+		{
+			"label": "Trace slow view rendering",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-r",
+				"require 'vendor/autoload.php'; $app=require 'bootstrap/app.php'; $kernel=$app->make(\\Illuminate\\Contracts\\Http\\Kernel::class); $kernel->bootstrap(); $user=\\App\\Models\\User::query()->first(); $app->make('auth')->guard('web')->setUser($user); $times=[]; $starts=[]; \\Illuminate\\Support\\Facades\\Event::listen(\\Illuminate\\View\\Events\\ViewRendering::class, function ($event) use (&$starts): void { $starts[spl_object_id($event->view)]=hrtime(true); }); \\Illuminate\\Support\\Facades\\Event::listen(\\Illuminate\\View\\Events\\ViewRendered::class, function ($event) use (&$starts,&$times): void { $id=spl_object_id($event->view); if (isset($starts[$id])) { $times[]=['view'=>$event->view->name(),'ms'=>(hrtime(true)-$starts[$id])/1e6]; unset($starts[$id]); } }); $request=\\Illuminate\\Http\\Request::create('/drive','GET'); $app->instance('request',$request); $started=hrtime(true); $response=$kernel->handle($request); $elapsed=(hrtime(true)-$started)/1e6; $kernel->terminate($request,$response); usort($times,fn (array $a,array $b): int => $b['ms']<=>$a['ms']); echo 'status='.$response->getStatusCode().' request_ms='.number_format($elapsed,2,'.','').' bytes='.strlen($response->getContent() ?: '').' svg_count='.substr_count($response->getContent() ?: '', '<svg').' x_icon_count='.substr_count($response->getContent() ?: '', '<x-icon').PHP_EOL; foreach (array_slice($times,0,20) as $time) { echo $time['view'].'_ms='.number_format($time['ms'],2,'.','').PHP_EOL; }"
+			]
+		},
+		{
+			"label": "Trace drive views again",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-r",
+				"require 'vendor/autoload.php'; $app=require 'bootstrap/app.php'; $kernel=$app->make(\\Illuminate\\Contracts\\Http\\Kernel::class); $kernel->bootstrap(); $user=\\App\\Models\\User::query()->first(); $request=\\Illuminate\\Http\\Request::create('/drive','GET'); $app->instance('request',$request); $app->make('auth')->guard('web')->setUser($user); $times=[]; $starts=[]; \\Illuminate\\Support\\Facades\\Event::listen(\\Illuminate\\View\\Events\\ViewRendering::class, function ($event) use (&$starts): void { $starts[spl_object_id($event->view)]=hrtime(true); }); \\Illuminate\\Support\\Facades\\Event::listen(\\Illuminate\\View\\Events\\ViewRendered::class, function ($event) use (&$starts,&$times): void { $id=spl_object_id($event->view); if (isset($starts[$id])) { $times[]=['view'=>$event->view->name(),'ms'=>(hrtime(true)-$starts[$id])/1e6]; unset($starts[$id]); } }); $started=hrtime(true); $response=$kernel->handle($request); $elapsed=(hrtime(true)-$started)/1e6; $kernel->terminate($request,$response); usort($times,fn (array $a,array $b): int => $b['ms']<=>$a['ms']); $content=$response->getContent() ?: ''; echo 'status='.$response->getStatusCode().' request_ms='.number_format($elapsed,2,'.','').' bytes='.strlen($content).' svg_count='.substr_count($content, '<svg').' x_icon_count='.substr_count($content, '<x-icon').PHP_EOL; foreach (array_slice($times,0,20) as $time) { echo $time['view'].'_ms='.number_format($time['ms'],2,'.','').PHP_EOL; }"
+			]
+		},
+		{
+			"label": "Rebuild caches for icon A/B",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"artisan",
+				"optimize",
+				"--no-ansi"
+			]
+		},
+		{
+			"label": "Rebuild caches for final timing",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"artisan",
+				"optimize",
+				"--no-ansi"
+			]
+		},
+		{
+			"label": "Restore original icon components",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-r",
+				"$iterator=new \\RecursiveIteratorIterator(new \\RecursiveDirectoryIterator('resources/views', \\FilesystemIterator::SKIP_DOTS)); $changed=0; $replaced=0; foreach ($iterator as $file) { if (!$file->isFile() || $file->getExtension() !== 'php') { continue; } $path=$file->getPathname(); $contents=file_get_contents($path); $updated=preg_replace_callback('/<x-icon name=heroicon-([a-z0-9-]+)(?=[\\s\\/>])/', function (array $match): string { return '<x-heroicon-'.$match[1]; }, $contents, -1, $count); if ($count > 0) { if (file_put_contents($path, $updated) === false) { throw new \\RuntimeException('Failed to write '.$path); } $changed++; $replaced+=$count; echo $path.' icons='.$count.PHP_EOL; } } echo 'FILES='.$changed.' ICONS='.$replaced.PHP_EOL;"
+			]
+		},
+		{
+			"label": "Rebuild caches after cleanup",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"artisan",
+				"optimize",
+				"--no-ansi"
+			]
+		},
+		{
+			"label": "Inspect restored icon config",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"-r",
+				"require 'vendor/autoload.php'; $app=require 'bootstrap/app.php'; $app->make(\\Illuminate\\Contracts\\Http\\Kernel::class)->bootstrap(); echo 'disabled='.var_export(config('blade-icons.components.disabled'),true).' default='.var_export(config('blade-icons.components.default'),true).' manifest='.(is_file('bootstrap/cache/blade-icons.php')?'yes':'no').PHP_EOL; $factory=app(\\BladeUI\\Icons\\Factory::class); $property=new \\ReflectionProperty($factory,'sets'); $property->setAccessible(true); $sets=$property->getValue($factory); echo 'sets='.implode(',',array_keys($sets)).' total='; $count=0; foreach ($sets as $set) { echo ''; } $manifest=app(\\BladeUI\\Icons\\IconsManifest::class)->getManifest($sets); foreach ($manifest as $icons) { foreach ($icons as $paths) { $count+=count($paths); } } echo $count.PHP_EOL; $factory->registerComponents(); echo 'registered'.PHP_EOL;"
+			]
+		},
+		{
+			"label": "Rebuild icon manifest",
+			"type": "shell",
+			"command": "php",
+			"args": [
+				"artisan",
+				"icons:cache",
+				"--no-ansi"
+			]
+		}
+	]
+}
